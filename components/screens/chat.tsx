@@ -167,7 +167,11 @@ function ThreadView({ id }: { id: string }) {
   useEffect(() => {
     if ((api().data.chatUnread[id] ?? 0) > 0) api().mutate((x) => void (x.chatUnread[id] = 0));
   }, [id, msgs.length, api]);
-  useEffect(() => end.current?.scrollIntoView({ block: 'end' }), [msgs.length]);
+  /* Braced: newer browsers return a promise from scrollIntoView, and an
+     effect may only hand back a clean-up function. */
+  useEffect(() => {
+    end.current?.scrollIntoView({ block: 'end' });
+  }, [msgs.length]);
 
   if (!t || !canRead) {
     return (
