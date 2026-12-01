@@ -418,3 +418,49 @@ test('a prayer request is read only by the leader who has it', async ({ page, co
   await expect(card('Anonymous')).toContainText('Only Pastor Mike reads this one.');
   await expect(card('Anonymous').getByRole('button', { name: 'Take it over from Pastor Mike' })).toBeVisible();
 });
+
+test('an owner sends new prayer requests straight to a prayer lead, and one left waiting says how long', async ({ page, context, baseURL }) => {
+  const card = (who: string) => page.locator('.sr-card').filter({ has: page.getByText(who, { exact: true }) }).first();
+  /* The anonymous request came in two days ago, and nobody has taken it. */
+  await context.addInitScript(() => {
+    try {
+      const raw = localStorage.getItem('squadrise_demo_v1');
+      if (!raw) return;
+      const d = JSON.parse(raw);
+      for (const q of d.prayerQueue ?? []) if (q.who === 'Anonymous') q.at = Date.now() - 50 * 3_600_000;
+      localStorage.setItem('squadrise_demo_v1', JSON.stringify(d));
+    } catch {
+      /* first load: nothing stored yet */
+    }
+  });
+  await as(context, 'owner', baseURL!);
+  await page.goto('/dashboard/follow-ups');
+  await ready(page);
+  await page.reload();
+  await ready(page);
+  await expect(card('Anonymous')).toContainText('Nobody has it yet · waiting 2 days');
+  await expect(page.getByText(/^New requests wait for a leader to take one\. One nobody has taken is sent to the leaders again each day it waits\./)).toBeVisible();
+  await page.getByLabel('New prayer requests go to').selectOption({ label: 'Pastor Mike' });
+  await expect(page.getByText('New requests go straight to Pastor Mike. Only they read them.')).toBeVisible();
+
+  await as(context, 'member', baseURL!);
+  await page.goto('/dashboard/follow-ups');
+  await ready(page);
+  await page.getByLabel('Prayer request').fill('Please pray for my sister, her surgery is Friday.');
+  await page.getByRole('button', { name: 'Send to my leaders' }).click();
+  await expect(page.getByText('Sent. A leader prays over it before anything is posted.')).toBeVisible();
+
+  await as(context, 'leader', baseURL!);
+  await page.goto('/dashboard/follow-ups');
+  await ready(page);
+  await expect(card('Ellison Reid')).toContainText('Yours');
+  await expect(card('Ellison Reid')).toContainText('Please pray for my sister');
+  await expect(page.getByText(/^New requests go straight to you — /)).toBeVisible();
+  await expect(page.getByLabel('New prayer requests go to')).toHaveCount(0);
+
+  await as(context, 'owner', baseURL!);
+  await page.goto('/dashboard/follow-ups');
+  await ready(page);
+  await expect(card('Ellison Reid')).toContainText('With Pastor Mike');
+  await expect(card('Ellison Reid')).not.toContainText('Please pray for my sister');
+});

@@ -828,6 +828,9 @@ export interface MinistryData {
   studentSeedPoints: Record<string, number>;
   prayers: PrayerRequest[];
   prayerQueue: PrayerQueued[];
+  /** The prayer lead: new requests go straight to them. Null or absent,
+   *  a request waits for a leader to take it. An owner chooses. */
+  prayerRoute?: { id: string; name: string } | null;
   careReminders: CareReminder[];
   events: MinistryEvent[];
   challenges: Challenge[];

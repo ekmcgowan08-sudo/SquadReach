@@ -8,7 +8,8 @@ import { Sheet } from '@/components/sheet';
 import { Btn, Icon, Screen, ScreenHeader, initialsOf } from '@/components/ui';
 import { nowMs } from '@/lib/dates';
 import { canReviewPrayer, canSeeCare } from '@/lib/permissions';
-import { prayerLeaders, prayerMine, prayerReadable, prayerTakeable } from '@/lib/prayer';
+import { prayerLeaders, prayerMine, prayerReadable, prayerRouteOwner, prayerTakeable, prayerWaiting } from '@/lib/prayer';
+import { useNow } from '@/lib/use-now';
 import { careNotes, myTeamId, openFollowups, teamOf } from '@/lib/selectors';
 import { uid } from '@/lib/store/app-store';
 import { useApp, useAppApi } from '@/lib/store/provider';
@@ -59,6 +60,28 @@ function PrayerWall() {
   const offline = useApp((s) => !s.netOnline || s.offlineSim);
   const [handFor, setHandFor] = useState<string | null>(null);
   const mineToPost = d.prayerQueue.filter((q) => prayerMine(q, m));
+  /* Waiting times only need to move by the hour. */
+  const now = useNow(reviewer && d.prayerQueue.length > 0, 3_600_000);
+  const isOwner = m.persona === 'owner';
+
+  /* The prayer lead reads every request that comes in, so only an owner
+     chooses one; with Supabase the database holds the same line. */
+  const setRoute = async (to: { id: string; name: string } | null) => {
+    const b = api().backend;
+    let name = to?.name ?? null;
+    if (b.setPrayerRoute) {
+      if (offline) return api().say('No signal — changing who gets prayer requests needs a connection.');
+      try {
+        name = await b.setPrayerRoute(to?.id ?? null);
+      } catch {
+        return api().say('Couldn’t change it — only an owner can, and it needs a signal.');
+      }
+    } else {
+      api().logActivity(to ? 'New prayer requests go straight to ' + to.name : 'New prayer requests wait for a leader to take them');
+    }
+    api().mutate((x) => void (x.prayerRoute = to && name ? { id: to.id, name } : null));
+    api().say(to ? 'New requests go straight to ' + name + '. Only they read them.' : 'New requests wait for a leader to take one again.');
+  };
 
   /* Take one to read it, or hand yours to another leader. Only its leader
      reads it, so taking it is a deliberate act the audit log keeps. */
@@ -97,7 +120,8 @@ function PrayerWall() {
     const who = anon ? 'Anonymous' : me;
     const team = myTeamId(m, d, coachTeam);
     const meta = 'submitted just now · ' + (anon ? (student ? student.grade + 'th grade' : 'kept private') : team ? teamOf(d, team).name : m.firstName);
-    const item: PrayerQueued = { id: uid(), who, meta, body, at: nowMs() };
+    /* Straight to the prayer lead, if there is one — the database does the same. */
+    const item: PrayerQueued = { id: uid(), who, meta, body, at: nowMs(), ...prayerRouteOwner(d, m) };
     api().mutate((x) => {
       x.prayerQueue.unshift(item);
     });
@@ -187,6 +211,37 @@ function PrayerWall() {
         </div>
       </div>
 
+      {reviewer ? (
+        <div className="flex flex-col gap-2 rounded-md border border-neutral-800 px-[13px] py-[11px]">
+          {isOwner ? (
+            <label className="flex flex-wrap items-center gap-2 text-[12px] text-neutral-300">
+              <span className="flex-1">New requests go to</span>
+              <select
+                className="input !min-h-11 w-auto !py-0 text-[12.5px]"
+                aria-label="New prayer requests go to"
+                value={d.prayerRoute?.id ?? ''}
+                onChange={(e) => {
+                  const to = prayerLeaders(d, m).find((l) => l.id === e.target.value) ?? null;
+                  void setRoute(to);
+                }}
+              >
+                <option value="">Whoever takes one first</option>
+                {prayerLeaders(d, m).map((l) => (
+                  <option key={l.id} value={l.id}>
+                    {l.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : null}
+          <div className="text-[11px] leading-[1.5] text-neutral-500 text-pretty">
+            {d.prayerRoute
+              ? 'New requests go straight to ' + (d.prayerRoute.name === m.displayName ? 'you' : d.prayerRoute.name) + ' — the one leader who reads each of them first. ' + (isOwner ? 'Choose “Whoever takes one first” to share them out again.' : 'An owner chooses who.')
+              : 'New requests wait for a leader to take one. One nobody has taken is sent to the leaders again each day it waits.' + (isOwner ? ' Or send them all straight to a prayer lead.' : '')}
+          </div>
+        </div>
+      ) : null}
+
       {reviewer && d.prayerQueue.length ? (
         <div className="flex flex-col gap-[8.4px]">
           <div className="text-[10px] font-semibold uppercase leading-none tracking-[.12em] text-neutral-500">Waiting for review · {d.prayerQueue.length}</div>
@@ -202,13 +257,14 @@ function PrayerWall() {
             const mine = prayerMine(q, m);
             const readable = prayerReadable(q, m);
             const others = prayerLeaders(d, m).filter((l) => l.name !== m.displayName && l.id !== m.membershipId && l.name !== q.owner);
+            const waiting = !q.owner ? prayerWaiting(q.at, now) : null;
             return (
               <div key={q.id} className="sr-card animate-[sr-rise_.25s_ease_both] px-[15px] py-[16.8px]">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="text-[12px] font-medium leading-none text-neutral-300">{q.who}</span>
                   <span className="text-[11px] leading-none text-neutral-500">{q.meta}</span>
-                  <span className="ml-auto rounded-full border px-2 py-[3px] text-[10px] font-medium leading-none" style={{ borderColor: mine ? 'var(--color-accent-600)' : 'var(--color-neutral-800)', color: mine ? 'var(--color-accent-200)' : 'var(--color-neutral-500)' }}>
-                    {mine ? 'Yours' : q.owner ? 'With ' + q.owner : 'Nobody has it yet'}
+                  <span className="ml-auto rounded-full border px-2 py-[3px] text-[10px] font-medium leading-none" style={{ borderColor: mine ? 'var(--color-accent-600)' : waiting ? 'var(--color-over)' : 'var(--color-neutral-800)', color: mine ? 'var(--color-accent-200)' : waiting ? 'var(--color-over)' : 'var(--color-neutral-500)' }}>
+                    {mine ? 'Yours' : q.owner ? 'With ' + q.owner : 'Nobody has it yet' + (waiting ? ' · ' + waiting : '')}
                   </span>
                 </div>
                 {readable ? (

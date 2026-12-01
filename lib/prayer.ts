@@ -21,3 +21,13 @@ export function prayerLeaders(d: MinistryData, m: Membership): { id: string; nam
   if (m.mode === 'supabase') return (d.people ?? []).filter((p) => p.role === 'leader' || p.role === 'owner').map((p) => ({ id: p.id, name: p.name }));
   return [DEMO_PEOPLE.leader, DEMO_PEOPLE.owner].map((p) => ({ id: p.displayName, name: p.displayName }));
 }
+
+/** How long an untaken request has waited, once it's been a day. */
+export function prayerWaiting(at: number, now: number): string | null {
+  const days = Math.floor((now - at) / 86_400_000);
+  return days < 1 ? null : days === 1 ? 'waiting a day' : 'waiting ' + days + ' days';
+}
+
+/** Who a request filed now goes to: the prayer lead, if there is one. */
+export const prayerRouteOwner = (d: MinistryData, m: Membership): Pick<PrayerQueued, 'owner' | 'ownerId' | 'mine'> =>
+  d.prayerRoute ? { owner: d.prayerRoute.name, ownerId: d.prayerRoute.id, mine: m.mode === 'supabase' ? d.prayerRoute.id === m.membershipId : d.prayerRoute.name === m.displayName } : {};

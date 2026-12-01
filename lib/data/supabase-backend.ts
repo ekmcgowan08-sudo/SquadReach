@@ -454,7 +454,7 @@ export function supabaseBackend(membership: Membership, db: SupabaseClient): Bac
       const since = new Date();
       since.setDate(since.getDate() - 60);
       const [orgRow, teams, cats, students, entries, prayers, care, events, challenges, access, log, docs, practice, media] = await Promise.all([
-        db.from('organizations').select('id, name, config, invite_code').eq('id', org).single(),
+        db.from('organizations').select('id, name, config, invite_code, prayer_route, prayer_route_name').eq('id', org).single(),
         db.from('teams').select('*').eq('org_id', org).eq('archived', false).order('sort'),
         db.from('categories').select('*').eq('org_id', org).eq('archived', false).order('sort'),
         db.from('students').select('*').eq('org_id', org).order('name'),
@@ -471,7 +471,8 @@ export function supabaseBackend(membership: Membership, db: SupabaseClient): Bac
         db.from('media_items').select('*').eq('org_id', org).order('created_at', { ascending: false }).limit(1000)
       ]);
 
-      const o = must(orgRow) as { name: string; config: Partial<MinistryConfig>; invite_code: string };
+      const o = must(orgRow) as { name: string; config: Partial<MinistryConfig>; invite_code: string; prayer_route: string | null; prayer_route_name: string | null };
+      d.prayerRoute = o.prayer_route ? { id: o.prayer_route, name: o.prayer_route_name ?? '' } : null;
       const config: MinistryConfig = { ...DEFAULT_CONFIG, ...o.config, ministryName: o.config.ministryName || o.name, inviteCode: o.invite_code };
       config.church = { ...DEFAULT_CONFIG.church, ...(o.config.church ?? {}) };
       tonight = tonightDate(config.meetingDates);
@@ -827,6 +828,12 @@ export function supabaseBackend(membership: Membership, db: SupabaseClient): Bac
       if (r.error) throw new Error(r.error.message);
       const b = ((await db.rpc('prayer_bodies', { p_org: org })).data as { id: string; body: string; mine: boolean }[] | null ?? []).find((x) => x.id === id);
       return { owner: String(r.data ?? ''), body: b?.body ?? null, mine: !!b?.mine };
+    },
+
+    async setPrayerRoute(to: string | null) {
+      const r = await db.from('organizations').update({ prayer_route: to }).eq('id', org).select('prayer_route_name').single();
+      if (r.error) throw new Error(r.error.message);
+      return (r.data as { prayer_route_name: string | null }).prayer_route_name;
     },
 
     /* Several pushes from one tap (a sheet with three owners) are one ask. */

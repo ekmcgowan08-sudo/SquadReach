@@ -129,6 +129,10 @@ export interface Backend {
   /** Supabase: take a prayer request (or hand it to another leader by
    *  membership id) and read back what it says, if it's now yours. */
   takePrayer?(id: string, to: string | null): Promise<{ owner: string; body: string | null; mine: boolean }>;
+  /** Supabase: send new prayer requests straight to this leader (membership
+   *  id), or back to waiting for someone to take them. Owners only; returns
+   *  the prayer lead's name as the database recorded it. */
+  setPrayerRoute?(to: string | null): Promise<string | null>;
 }
 
 export interface LiveChannel {
