@@ -2,12 +2,13 @@
 /* CONSOLE · RECORDING OVERLAY — what the camera burns into a game clip:
    how big the scoreboard is, how solid, where it sits, and which parts
    show. The preview is drawn by the same function as the recorder, so
-   what you see here is what lands on the film. */
-import { useEffect, useRef } from 'react';
+   what you see here is what lands on the film. Drag the board on the
+   preview to put it anywhere, or nudge it with the arrows. */
+import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { Section, useSaveConfig } from '@/components/console/kit';
 import { Btn, Icon, cx } from '@/components/ui';
 import { standings } from '@/lib/scoring';
-import { OVERLAY_DEFAULTS, drawScorebug, overlayOf, type OverlaySettings } from '@/lib/scorebug';
+import { OVERLAY_DEFAULTS, drawScorebug, overlayOf, placementAt, scorebugBox, type OverlaySettings } from '@/lib/scorebug';
 import { useApp } from '@/lib/store/provider';
 
 const W = 1280;
@@ -25,10 +26,26 @@ export function OverlayTab() {
   const o = overlayOf(d.config.overlay);
   const canvas = useRef<HTMLCanvasElement>(null);
   const set = (patch: Partial<OverlaySettings>, note?: string) => saveConfig((c) => ({ overlay: { ...overlayOf(c.overlay), ...patch } }), note);
+  /* While a drag is under way the preview follows it; it's saved once, on letting go. */
+  const [dragAt, setDragAt] = useState<{ x: number; y: number } | null>(null);
+  const grab = useRef<{ dx: number; dy: number } | null>(null);
 
   /* A sample frame: tonight's standings on a dim pitch. */
   const rows = standings(d.teams, d.cats, d.ledger);
   const teams = d.teams.slice(0, 4);
+  const shown: OverlaySettings = dragAt ? { ...o, at: dragAt } : o;
+  const onFrame = (e: ReactPointerEvent<HTMLCanvasElement>) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    return { x: ((e.clientX - r.left) * W) / r.width, y: ((e.clientY - r.top) * H) / r.height };
+  };
+  const inBoard = (p: { x: number; y: number }) => {
+    const b = scorebugBox(W, H, teams.length, o);
+    return p.x >= b.x && p.x <= b.x + b.w && p.y >= b.y && p.y <= b.y + b.h ? b : null;
+  };
+  const nudge = (dx: number, dy: number, label: string) => {
+    const b = scorebugBox(W, H, teams.length, o);
+    set({ at: placementAt(W, H, teams.length, o, b.x + dx, b.y + dy) }, 'Overlay nudged ' + label);
+  };
   useEffect(() => {
     const ctx = canvas.current?.getContext('2d');
     if (!ctx) return;
@@ -48,15 +65,50 @@ export function OverlayTab() {
     ctx.arc(W / 2, H / 2, 90, 0, Math.PI * 2);
     ctx.stroke();
     const tally = Object.fromEntries(teams.map((t) => [t.id, Math.round((rows.find((r) => r.id === t.id)?.total ?? 0) / 100)]));
-    drawScorebug(ctx, W, H, { teams, tally, clock: '4:12', period: '2', brand: d.config.ministryName, week: d.config.weekNumber, last: teams[2] ? teams[2].name + ' scores' : '' }, o);
+    drawScorebug(ctx, W, H, { teams, tally, clock: '4:12', period: '2', brand: d.config.ministryName, week: d.config.weekNumber, last: teams[2] ? teams[2].name + ' scores' : '' }, shown);
   });
 
   return (
     <Section title="Recording overlay" sub="What the camera burns into a game clip. Size it, choose how much of the game shows through, put it where it won’t cover the action, and turn off the parts you don’t want on the film. It applies to every phone that films.">
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
         <div className="flex flex-col gap-2">
-          <canvas ref={canvas} width={W} height={H} className="w-full rounded-md border border-neutral-800" role="img" aria-label={'Preview of the scoreboard on a clip: ' + o.position + ', ' + Math.round(o.scale * 100) + '% size'} />
-          <p className="text-[12px] leading-[1.5] text-neutral-500">The preview uses tonight’s squads. On a real clip the numbers are the game being filmed, counted from the taps on the filming screen.</p>
+          <canvas
+            ref={canvas}
+            width={W}
+            height={H}
+            className="w-full touch-none rounded-md border border-neutral-800"
+            role="img"
+            aria-label={'Preview of the scoreboard on a clip: ' + (o.at ? 'placed by hand' : o.position) + ', ' + Math.round(o.scale * 100) + '% size'}
+            onPointerDown={(e) => {
+              const p = onFrame(e);
+              const b = inBoard(p);
+              if (!b) return;
+              grab.current = { dx: p.x - b.x, dy: p.y - b.y };
+              e.currentTarget.setPointerCapture(e.pointerId);
+              e.currentTarget.style.cursor = 'grabbing';
+              setDragAt(placementAt(W, H, teams.length, o, b.x, b.y));
+            }}
+            onPointerMove={(e) => {
+              const p = onFrame(e);
+              if (!grab.current) {
+                e.currentTarget.style.cursor = inBoard(p) ? 'grab' : '';
+                return;
+              }
+              setDragAt(placementAt(W, H, teams.length, o, p.x - grab.current.dx, p.y - grab.current.dy));
+            }}
+            onPointerUp={(e) => {
+              if (!grab.current) return;
+              grab.current = null;
+              e.currentTarget.style.cursor = 'grab';
+              if (dragAt) set({ at: dragAt }, 'Overlay placed by hand');
+              setDragAt(null);
+            }}
+            onPointerCancel={() => {
+              grab.current = null;
+              setDragAt(null);
+            }}
+          />
+          <p className="text-[12px] leading-[1.5] text-neutral-500">Drag the scoreboard to put it anywhere on the clip. The preview uses tonight’s squads; on a real clip the numbers are the game being filmed, counted from the taps on the filming screen.</p>
         </div>
         <div className="flex flex-col gap-4">
           <label className="flex flex-col gap-2">
@@ -82,14 +134,32 @@ export function OverlayTab() {
           <div className="flex flex-col gap-2">
             <span className="sr-label">Where it sits</span>
             <div className="flex flex-wrap gap-2" role="group" aria-label="Where it sits">
-              {(['top', 'middle', 'bottom'] as const).map((pos) => (
-                <button key={pos} onClick={() => set({ position: pos }, 'Overlay moved to the ' + pos)} aria-pressed={o.position === pos} className={cx('min-h-10 rounded-full border px-4 text-[13px] capitalize', o.position === pos ? 'border-accent-500 text-accent-100' : 'border-neutral-800 text-neutral-400')}>
-                  {pos}
-                </button>
-              ))}
+              {(['top', 'middle', 'bottom'] as const).map((pos) => {
+                const on = !o.at && o.position === pos;
+                return (
+                  <button key={pos} onClick={() => set({ position: pos, at: null }, 'Overlay moved to the ' + pos)} aria-pressed={on} className={cx('min-h-10 rounded-full border px-4 text-[13px] capitalize', on ? 'border-accent-500 text-accent-100' : 'border-neutral-800 text-neutral-400')}>
+                    {pos}
+                  </button>
+                );
+              })}
               <Btn variant="ghost" className="px-3 text-[13px] text-accent-300" onClick={() => saveConfig({ overlay: { ...OVERLAY_DEFAULTS } }, 'Overlay back to the standard scoreboard')}>
                 Reset
               </Btn>
+            </div>
+            <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Nudge it">
+              {(
+                [
+                  ['left', -24, 0, 'ph-arrow-left'],
+                  ['up', 0, -24, 'ph-arrow-up'],
+                  ['down', 0, 24, 'ph-arrow-down'],
+                  ['right', 24, 0, 'ph-arrow-right']
+                ] as const
+              ).map(([label, dx, dy, icon]) => (
+                <button key={label} aria-label={'Nudge it ' + label} onClick={() => nudge(dx, dy, label)} className="flex h-11 w-11 items-center justify-center rounded-md border border-neutral-800 text-neutral-300">
+                  <Icon name={'ph ' + icon} className="text-[14px]" />
+                </button>
+              ))}
+              <span className="text-[12px] text-neutral-500">{o.at ? 'Placed by hand — a preset puts it back in line.' : 'Or drag it on the preview.'}</span>
             </div>
           </div>
         </div>

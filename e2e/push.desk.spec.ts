@@ -4,7 +4,7 @@ import { chromium, expect, test } from '@playwright/test';
    service would, through the DevTools protocol — in full Chromium, since the
    headless shell has no notifications at all. */
 test('a push from the server shows as a notification that knows where it points', async ({ baseURL }) => {
-  const browser = await chromium.launch({ channel: 'chromium' });
+  const browser = await chromium.launch(process.env.E2E_CHROMIUM ? { executablePath: process.env.E2E_CHROMIUM } : { channel: 'chromium' });
   try {
     const context = await browser.newContext({ permissions: ['notifications'] });
     const page = await context.newPage();

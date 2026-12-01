@@ -61,7 +61,7 @@ To reset the demo, use More → **Reset the demo** (back to week 9), or clear th
 | `npm run lint` | ESLint, including the React Compiler rules |
 | `npm run typecheck` | `tsc --noEmit` |
 | `npm test` | Vitest unit tests (scoring, feeds, outbox, game clock, the night cycle, seasons, reports, plan dates and insights, live ministry time) |
-| `npm run e2e` | Playwright tests in demo mode (`e2e/`): smoke tests on a phone and at a desk, and axe accessibility scans of about sixty screens (any serious or critical WCAG 2.1 AA finding fails), and the handoff's Pilot QA: every desk screen at 1180, 1280 and 1440px with no sideways scroll, nothing past the window edge, no control wrapped onto two lines, and the nav faded exactly when links are cut off; and the handoff's tap-target walk: every button and link on about forty phone screens and overlays (the recorder, the small-group player, the role sheet, library sheets) at least 44px tall, the memory drill's verse words excepted at 24px. Starts the app itself; set `E2E_BASE_URL` to test a running one |
+| `npm run e2e` | Playwright tests in demo mode (`e2e/`): smoke tests on a phone and at a desk, and axe accessibility scans of about sixty screens (any serious or critical WCAG 2.1 AA finding fails), and the handoff's Pilot QA: every desk screen at 1180, 1280 and 1440px with no sideways scroll, nothing past the window edge, no control wrapped onto two lines, and the nav faded exactly when links are cut off; and the handoff's tap-target walk: every button and link on about forty phone screens and overlays (the recorder, the small-group player, the role sheet, library sheets) at least 44px tall, the memory drill's verse words excepted at 24px. Starts the app itself; set `E2E_BASE_URL` to test a running one, and `E2E_CHROMIUM` to a Chromium binary where the one Playwright expects isn’t installed |
 | `npm run db:test` | Applies every migration to a throwaway Postgres and runs the RLS tests in `supabase/tests/*.test.sql`. Needs Postgres 15+ binaries on `PATH` or under `/usr/lib/postgresql/*/bin` |
 
 ## Running against Supabase
@@ -98,6 +98,7 @@ To reset the demo, use More → **Reset the demo** (back to week 9), or clear th
    | `20261028110000_event_nudge.sql` | `event_nudge`: a leader nudges an event's no-replies once a day for the whole ministry (`events.nudged_at`), queuing a push to everyone the event is for who hasn't answered |
    | `20261106100000_prayer_owner.sql` | A prayer request's leader (`assigned_to`); the text readable only through `prayer_bodies()` (its leader, its sender, or the wall); `prayer_take` to take one or hand it on; only its leader posts or holds it |
    | `20261101090000_access_withdraw.sql` | Someone who asked to join can withdraw the request while it's pending (`access_withdraw`); a decided one stays, and the leaders' push goes with a withdrawn one |
+   | `20261201090000_prayer_route.sql` | A prayer lead (`organizations.prayer_route`), set only by an owner and only to a leader: new requests go straight to them, whatever the insert said; `prayer_waiting_reminders`, which the schedule's clock runs, pushes the leaders once a day about a request nobody has taken |
 
 4. In **Authentication → URL Configuration**:
    - set the Site URL to your deployed origin;
@@ -322,6 +323,19 @@ Where the prototype left a call open, the build took the safer default:
   over, hands it on, and the audit log keeps who took it. The database
   enforces it — the text isn't readable from the table at all, only through
   `prayer_bodies()` for its leader, its sender, or the wall.
+- **The film's scoreboard goes where you put it.** Console › Recording
+  overlay keeps the top, middle and bottom presets and adds dragging the
+  board on the preview, or nudging it with the arrows. A hand placement is
+  kept as a share of the room around the board, so it stays on the frame
+  whatever shape the clip is or however big the board is set.
+- **A prayer lead, if an owner names one.** On Follow-ups an owner can send
+  every new request straight to one leader instead of waiting for someone
+  to take it. That leader reads everything that comes in, so it's an owner's
+  call (the database refuses anyone else, and anyone who isn't a leader),
+  and the audit log keeps each change. A prayer lead who stops being a
+  leader, or leaves, gets nothing new; requests wait to be taken again. A
+  request nobody has taken says how long it has waited, and the schedule's
+  clock pushes the leaders about it once a day — never with its words.
 - **Nights built ahead.** Console › Huddle saves tonight's run sheet to a
   later night. With a live ministry it's written onto that night's own
   record, so when the night comes it is the run sheet — owners cleared,

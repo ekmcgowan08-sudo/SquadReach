@@ -356,6 +356,38 @@ test('the recording overlay settings move the scoreboard on the preview and stic
   await expect(page.getByRole('checkbox', { name: 'Game clock' })).not.toBeChecked();
 });
 
+test('the scoreboard drags to anywhere on the clip, nudges, and a preset puts it back in line', async ({ page }) => {
+  await page.goto('/console?tab=overlay');
+  await ready(page);
+  const preview = page.getByRole('img', { name: /^Preview of the scoreboard on a clip/ });
+  const at = () => page.evaluate(() => JSON.parse(localStorage.getItem('squadrise_demo_v1') ?? '{}').config?.overlay?.at ?? null);
+  const r = (await preview.boundingBox())!;
+  /* The standard board sits bottom-left of the 1280×720 frame; pick it up there. */
+  const fx = (x: number) => r.x + (x / 1280) * r.width;
+  const fy = (y: number) => r.y + (y / 720) * r.height;
+  await page.mouse.move(fx(120), fy(640));
+  await page.mouse.down();
+  await page.mouse.move(fx(560), fy(300), { steps: 8 });
+  await page.mouse.move(fx(700), fy(180), { steps: 8 });
+  await page.mouse.up();
+  await expect(page.getByRole('img', { name: /placed by hand, 100% size/ })).toBeVisible();
+  await expect(page.getByText('Placed by hand — a preset puts it back in line.')).toBeVisible();
+  await expect.poll(at).not.toBeNull();
+  const placed = (await at()) as { x: number; y: number };
+  expect(placed.x).toBeGreaterThan(0.5);
+  expect(placed.y).toBeLessThan(0.3);
+
+  await page.getByRole('button', { name: 'Nudge it down' }).click();
+  await expect.poll(async () => ((await at()) as { y: number }).y).toBeGreaterThan(placed.y);
+  await page.reload();
+  await ready(page);
+  await expect(page.getByRole('img', { name: /placed by hand/ })).toBeVisible();
+
+  await page.getByRole('group', { name: 'Where it sits' }).getByRole('button', { name: 'Bottom' }).click();
+  await expect(page.getByRole('img', { name: /bottom, 100% size/ })).toBeVisible();
+  await expect.poll(at).toBeNull();
+});
+
 test('the console opens on Home, and Export everything hands over one file', async ({ page }) => {
   await page.goto('/console');
   await ready(page);
