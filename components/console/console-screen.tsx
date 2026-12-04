@@ -2,6 +2,7 @@
 /* CONSOLE — the desktop shape of the ministry. Every save goes through the
    same store and sync events as the phone, so a change here lands on every
    phone the same way. */
+import { ServerSetup } from '@/components/console/server-setup';
 import { DEFAULT_ZONE, ZONES } from '@/lib/time-zone';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useState } from 'react';
@@ -260,6 +261,7 @@ function SetupTab() {
         </div>
         {m.mode === 'demo' ? <div className="text-[11.5px] text-neutral-500">Demo: changes here live on this browser only.</div> : null}
       </Section>
+      <ServerSetup />
     </>
   );
 }

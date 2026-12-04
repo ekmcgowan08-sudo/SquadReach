@@ -99,6 +99,7 @@ To reset the demo, use More → **Reset the demo** (back to week 9), or clear th
    | `20261106100000_prayer_owner.sql` | A prayer request's leader (`assigned_to`); the text readable only through `prayer_bodies()` (its leader, its sender, or the wall); `prayer_take` to take one or hand it on; only its leader posts or holds it |
    | `20261101090000_access_withdraw.sql` | Someone who asked to join can withdraw the request while it's pending (`access_withdraw`); a decided one stays, and the leaders' push goes with a withdrawn one |
    | `20261201090000_prayer_route.sql` | A prayer lead (`organizations.prayer_route`), set only by an owner and only to a leader: new requests go straight to them, whatever the insert said; `prayer_waiting_reminders`, which the schedule's clock runs, pushes the leaders once a day about a request nobody has taken |
+   | `20261204090000_final_standings.sql` | `final_standings_line` (the board from the approved points, which only the database calls) and a trigger on `nights`: closing a night pushes everyone the final standings, once a night, under the weekly summary setting; nothing in a season with no points |
 
 4. In **Authentication → URL Configuration**:
    - set the Site URL to your deployed origin;
@@ -114,6 +115,11 @@ To reset the demo, use More → **Reset the demo** (back to week 9), or clear th
      emailed when someone asks; the request card shows that email.
 
 Set both variables or neither. With only one set, the app stays in demo mode.
+
+The optional services below each take a setting or two. Console › Setup ›
+**What this server has switched on** lists them for a leader: which are on,
+what each one turns on, and the settings a missing one still needs (by
+name only — a value never leaves the server).
 
 ### Ideas from Claude (optional)
 
@@ -328,6 +334,15 @@ Where the prototype left a call open, the build took the safer default:
   board on the preview, or nudging it with the arrows. A hand placement is
   kept as a share of the room around the board, so it stays on the frame
   whatever shape the clip is or however big the board is set.
+- **One push with the final standings, not one per lead change.** "Yellow
+  just took the lead" shows on each phone that has SquadRise open, worked
+  out from the standings it already has; pushed to closed phones it would
+  buzz everyone every few minutes on a busy night. Instead, closing the
+  night pushes the whole ministry once: "Week 9 is in the books — Yellow
+  1,350 · Red 500 … Yellow leads." The database writes the line from the
+  approved points, so whoever closes the night (a coach can), nobody's
+  typing reaches everyone; reopening and closing again doesn't push twice,
+  and it follows each phone's Weekly summary setting.
 - **A prayer lead, if an owner names one.** On Follow-ups an owner can send
   every new request straight to one leader instead of waiting for someone
   to take it. That leader reads everything that comes in, so it's an owner's
@@ -503,10 +518,6 @@ Where the prototype left a call open, the build took the safer default:
 
 - **Congregation members** are a demo persona only. Parents have the family
   link and the public board.
-- **Who gets the lead-change push.** "Yellow just took the lead" shows on
-  each phone that has SquadRise open, worked out from the standings it
-  already has; it isn't pushed to closed phones, because a busy night
-  would push everyone every few minutes.
 - **Text-message delivery.** The prototype offers Text as a report delivery
   channel. It needs phone numbers on file and a rule for messaging minors
   and their parents, so it's a decision before it's code. Deliveries land in

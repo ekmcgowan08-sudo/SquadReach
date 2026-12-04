@@ -183,10 +183,10 @@ test('People: approve a proposed swap, then take a paper slip on the Parents sid
   await page.goto('/planner/people');
   await ready(page);
   const nextWeek = 'Game lead on ' + shortDay(demoDate('2026-11-04'));
-  await expect(page.getByRole('combobox', { name: nextWeek })).toHaveValue('Marcus Hall');
+  await expect(page.getByRole('combobox', { name: nextWeek, exact: true })).toHaveValue('Marcus Hall');
   await page.getByRole('button', { name: 'Approve · Jordan P. takes it' }).click();
   await expect(page.getByText('Marcus H. can’t do game lead')).toHaveCount(0);
-  await expect(page.getByRole('combobox', { name: nextWeek })).toHaveValue('Jordan Pike');
+  await expect(page.getByRole('combobox', { name: nextWeek, exact: true })).toHaveValue('Jordan Pike');
 
   await page.getByRole('button', { name: 'Parents', exact: true }).click();
   await expect(page).toHaveURL(/tab=parents/);
@@ -204,7 +204,8 @@ test('Season & night opens on the season, and a month card opens its night', asy
   await expect(page.getByText(/^\d+ of \d+ Wednesdays in play/)).toBeVisible();
   /* Last week's night — a month back, when the month just turned. */
   const lastWeek = demoDate('2026-10-21');
-  const card = page.getByRole('button', { name: new RegExp('^' + longDay(lastWeek)) });
+  /* \b: December 2 isn't December 23. */
+  const card = page.getByRole('button', { name: new RegExp('^' + longDay(lastWeek) + '\\b') });
   if (!(await card.isVisible())) await page.getByRole('button', { name: 'Previous month' }).click();
   await card.click();
   await expect(page).toHaveURL(new RegExp('night=' + lastWeek));
@@ -386,6 +387,18 @@ test('the scoreboard drags to anywhere on the clip, nudges, and a preset puts it
   await page.getByRole('group', { name: 'Where it sits' }).getByRole('button', { name: 'Bottom' }).click();
   await expect(page.getByRole('img', { name: /bottom, 100% size/ })).toBeVisible();
   await expect.poll(at).toBeNull();
+});
+
+test('Setup says what this server has switched on, and what each missing service needs', async ({ page }) => {
+  await page.goto('/console?tab=setup');
+  await ready(page);
+  const section = page.locator('section', { has: page.getByRole('heading', { name: 'What this server has switched on' }) });
+  await expect(section.getByText(/^This is the demo, so none of it is needed here\./)).toBeVisible();
+  await expect(section.getByText(/^\d of 7 switched on$/)).toBeVisible();
+  const own = section.getByRole('listitem').filter({ hasText: 'Your own ministry, with sign-in' });
+  await expect(own).toContainText('Off');
+  await expect(own).toContainText('Add NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY · README › Running against Supabase');
+  await expect(section.getByRole('listitem').filter({ hasText: 'Push to phones' })).toContainText('Notifications reach phones with the app closed.');
 });
 
 test('the console opens on Home, and Export everything hands over one file', async ({ page }) => {
