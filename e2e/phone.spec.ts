@@ -227,7 +227,7 @@ test('a trip waits on signed forms and tracks money until the office counts it',
   await expect(cash).toContainText('$210 counted · $85 waiting to be counted');
 });
 
-test('closing the night sends the reports set to go when it closes', async ({ page, context, baseURL }) => {
+test('closing the night sends the reports set to go when it closes, and everyone the final standings', async ({ page, context, baseURL }) => {
   await as(context, 'leader', baseURL!);
   await page.goto('/dashboard/huddle');
   await ready(page);
@@ -235,6 +235,11 @@ test('closing the night sends the reports set to go when it closes', async ({ pa
   for (let i = 0; i < 20 && !(await end.isVisible()); i++) await page.getByRole('button', { name: /^Next · / }).click();
   await end.click();
   await expect(page.getByText('Night closed. 1 report is on the way to leaders now', { exact: false })).toBeVisible();
+  await expect(page.getByText(/Everyone gets tonight’s final standings\.$/)).toBeVisible();
+  /* The demo's one phone shows the push everyone else gets. */
+  const push = page.getByRole('button', { name: 'Open notification' });
+  await expect(push).toContainText('Week 9 is in the books');
+  await expect(push).toContainText(/^.*Week 9 is in the books.*\d[\d,]* · .* — (\w+ leads|level at the top)\./);
   await page.goto('/console?tab=reports');
   await ready(page);
   await expect(page.getByText('Went out when tonight closed')).toBeVisible();

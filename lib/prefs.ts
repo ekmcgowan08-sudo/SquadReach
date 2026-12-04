@@ -10,7 +10,7 @@ export const NOTIF_TRIGGERS = [
   { key: 'approvals', label: 'Points waiting on you', hint: 'When a coach or captain sends some in' },
   { key: 'roleRequest', label: 'Role requests', hint: 'When someone asks for access' },
   { key: 'prayer', label: 'Prayer requests', hint: 'When one is filed for review' },
-  { key: 'weeklySummary', label: 'Weekly summary', hint: 'Points and standings recap' },
+  { key: 'weeklySummary', label: 'Weekly summary', hint: 'The final standings when a night closes, and the week’s recap' },
   { key: 'runSheet', label: 'Run sheet assignments', hint: 'When the huddle sheet is published' },
   { key: 'streakBreak', label: 'Streak about to break', hint: 'Nudge before it resets' },
   { key: 'bibleReminder', label: 'Bible reading reminder', hint: 'When review is due' },

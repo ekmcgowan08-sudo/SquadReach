@@ -13,6 +13,8 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
 import { Btn, Icon, Screen, ScreenHeader } from '@/components/ui';
 import { longDate, nowMs } from '@/lib/dates';
+import { finalStandingsLine, finalTitle } from '@/lib/final-line';
+import { scoringOn } from '@/lib/season';
 import { uncoveredPosts } from '@/lib/feeds';
 import { canApprove, canEditRoster, holdsSheet } from '@/lib/permissions';
 import { openFollowups, runMinutes, teamOf } from '@/lib/selectors';
@@ -218,16 +220,22 @@ export function HuddleScreen() {
       api().say(outbox + (outbox === 1 ? ' item is' : ' items are') + ' still held. Stay on wifi a moment — they send themselves.');
       return;
     }
+    const wasClosed = api().data.huddle.nightClosed;
     save((x) => {
       x.nightClosed = true;
       x.closedAt = nowMs();
     });
     const sent = sendNightReports(api);
     api().logActivity('Night closed at debrief' + (sent ? ' · ' + sent + (sent === 1 ? ' report' : ' reports') + ' to leaders' : ''));
+    /* Everyone gets the final standings once — the database pushes them
+       from the approved points; the demo shows what lands. */
+    const x = api().data;
+    const line = scoringOn(x.config) && !wasClosed ? finalStandingsLine(x.teams, x.cats, x.ledger) : null;
+    if (line) api().notify(finalTitle(x.config, x.tonight.date), line, '/dashboard');
     api().say(
-      sent
+      (sent
         ? 'Night closed. ' + sent + (sent === 1 ? ' report is' : ' reports are') + ' on the way to leaders now; families see tonight on their link.'
-        : 'Night closed. No report is set to go out when a night closes — add one in Console › Reports.'
+        : 'Night closed. No report is set to go out when a night closes — add one in Console › Reports.') + (line ? ' Everyone gets tonight’s final standings.' : '')
     );
   };
 
