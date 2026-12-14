@@ -140,12 +140,19 @@ export interface LiveChannel {
   room(night: string, room: LiveRoom): Promise<void>;
   answer(night: string, a: LiveAnswer): Promise<void>;
   clear(night: string): Promise<void>;
-  subscribe(night: string, on: (p: { room?: LiveRoom; answer?: LiveAnswer; cleared?: boolean }) => void): () => void;
+  subscribe(night: string, on: (p: { room?: LiveRoom; answer?: LiveAnswer; cleared?: boolean; removed?: string }) => void): () => void;
   /** Supabase: a link that shows tonight's room on a screen signed in as
    *  nobody — a TV, a cast device, the projector's own browser. Demo has
    *  no such link: its room lives on this device. */
   cast?(night: string): Promise<string>;
   /** Ends every cast link for the night. */
   uncast?(night: string): Promise<void>;
+  /** Turns on tonight's code for visitors without the app, retiring any
+   *  earlier one, and returns it as the room screen shows it. */
+  guestOpen?(night: string): Promise<string>;
+  /** Stops it: the code reads nothing and takes no answers. */
+  guestClose?(night: string): Promise<void>;
+  /** Takes one visitor's answers off the night. */
+  guestRemove?(night: string, member: string): Promise<void>;
 }
 

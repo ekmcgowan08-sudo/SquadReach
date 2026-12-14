@@ -37,7 +37,8 @@ const OTHERS: [string, 'member' | 'parent' | null][] = [
   ['/f/demo-reid-family', null],
   ['/b/SR-9K42', null],
   ['/login', null],
-  ['/welcome', null]
+  ['/welcome', null],
+  ['/v', null]
 ];
 for (const [path, role] of OTHERS) {
   test('no serious accessibility problems on ' + path + ' (' + (role ?? 'public') + ')', async ({ page, context, baseURL }) => {

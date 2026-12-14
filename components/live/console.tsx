@@ -109,6 +109,7 @@ export function LiveConsole({ c, night }: { c: Console; night: string }) {
         </span>
         <Icon name="ph ph-caret-up-down" className="text-[14px] text-neutral-500" />
       </button>
+      {c.canGuests ? <Visitors c={c} /> : null}
       <div className="flex flex-wrap gap-2">
         <ShowRoom night={night} />
         {room.started && !room.ended ? (
@@ -205,6 +206,54 @@ export function LiveResultsList({ c }: { c: Console }) {
           ) : null}
         </div>
       ) : null}
+    </div>
+  );
+}
+
+/* Visitors without the app: off until a leader turns on a code for the
+   night. The room screen shows it with where to type it; anyone a leader
+   takes off loses their answers for tonight. */
+function Visitors({ c }: { c: Console }) {
+  const code = c.room.guestCode;
+  return (
+    <div className="sr-card flex flex-col gap-3 px-4 py-4" role="group" aria-label="Visitors without the app">
+      <div className="flex items-center gap-2">
+        <Icon name="ph ph-user-plus" className="text-[16px] text-accent-300" />
+        <span className="flex-1 text-[14px] font-medium text-neutral-100">Visitors without the app</span>
+        {code ? <span className="rounded-full bg-accent-600 px-2 py-[2px] text-[11px] font-semibold text-white">On</span> : null}
+      </div>
+      {code ? (
+        <>
+          <div className="text-[13px] leading-[1.5] text-neutral-400">
+            The room screen shows <span className="font-semibold tracking-[.08em] text-neutral-100">{code}</span>. A visitor goes to <span className="text-neutral-200">/v</span> on any phone, types it and a first name, and plays along — no account. It ends with the evening, or when you stop it.
+          </div>
+          {c.guests.length ? (
+            <ul className="flex flex-col" aria-label="Visitors tonight">
+              {c.guests.map((g) => (
+                <li key={g.member} className="flex min-h-11 items-center gap-2 border-t border-divider text-[13.5px] first:border-t-0">
+                  <span className="flex-1 text-neutral-100">{g.name}</span>
+                  <span className="text-[11.5px] text-neutral-500">{g.answers === 1 ? '1 answer' : g.answers + ' answers'}</span>
+                  <button onClick={() => window.confirm('Take ' + g.name + ' off tonight? Their answers come off the screen.') && void c.removeGuest(g.member, g.name)} className="flex h-9 items-center rounded-full border border-neutral-700 px-3 text-[12px] text-neutral-400" aria-label={'Take ' + g.name + ' off'}>
+                    Take off
+                  </button>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <div className="text-[12px] text-neutral-500">No visitors have answered yet.</div>
+          )}
+          <Btn variant="ghost" className="self-start px-3 text-[12px]" onClick={() => void c.guestsOff()}>
+            Stop letting visitors in
+          </Btn>
+        </>
+      ) : (
+        <>
+          <div className="text-[13px] leading-[1.5] text-neutral-400">Friends who came with someone can play along without the app: turn on a code and the room screen shows it.</div>
+          <Btn variant="secondary" className="self-start px-4 text-[12.5px]" onClick={() => void c.guestsOn()}>
+            Give visitors a code
+          </Btn>
+        </>
+      )}
     </div>
   );
 }

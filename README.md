@@ -100,6 +100,7 @@ To reset the demo, use More → **Reset the demo** (back to week 9), or clear th
    | `20261101090000_access_withdraw.sql` | Someone who asked to join can withdraw the request while it's pending (`access_withdraw`); a decided one stays, and the leaders' push goes with a withdrawn one |
    | `20261201090000_prayer_route.sql` | A prayer lead (`organizations.prayer_route`), set only by an owner and only to a leader: new requests go straight to them, whatever the insert said; `prayer_waiting_reminders`, which the schedule's clock runs, pushes the leaders once a day about a request nobody has taken |
    | `20261204090000_final_standings.sql` | `final_standings_line` (the board from the approved points, which only the database calls) and a trigger on `nights`: closing a night pushes everyone the final standings, once a night, under the weekly summary setting; nothing in a season with no points |
+   | `20261205090000_live_guests.sql` | Visitors in ministry time: `live_guest_open` / `live_guest_close` (a leader's code for the night), `live_guest_room` and `live_guest_answer`, which a visitor with no account calls with the code — the room snapshot, and an answer to the open activity under a cleaned first name; `live_guest_answers`, which only leaders read or clear |
 
 4. In **Authentication → URL Configuration**:
    - set the Site URL to your deployed origin;
@@ -329,6 +330,18 @@ Where the prototype left a call open, the build took the safer default:
   over, hands it on, and the audit log keeps who took it. The database
   enforces it — the text isn't readable from the table at all, only through
   `prayer_bodies()` for its leader, its sender, or the wall.
+- **Visitors play along with a code, no account.** Off until a leader
+  turns it on for the night from the live console ("Give visitors a
+  code"). The room screen then shows "No app? Go to <site>/v and type
+  GRACE 4821"; a visitor types it and a first name and answers whatever's
+  open, like a student's phone. They have no account, so they reach only
+  two database functions, which take the code: one reads what the room
+  screen shows anyway, the other takes an answer to the open activity. A
+  name keeps letters, spaces, apostrophes and hyphens (no links, handles
+  or numbers), up to 12; a night takes 300 visitors. The leader sees each
+  visitor and can take one off, which removes their answers from the
+  screen, and can stop the code; it ends with the evening anyway. A
+  visitor's word for the cloud waits for a leader just as a student's does.
 - **The film's scoreboard goes where you put it.** Console › Recording
   overlay keeps the top, middle and bottom presets and adds dragging the
   board on the preview, or nudging it with the arrows. A hand placement is
@@ -529,8 +542,3 @@ Where the prototype left a call open, the build took the safer default:
   church, so it's left as a decision. Importing and check-ins work today.
 - **Casting from the demo.** The demo's room lives on one device, so it
   has no cast link; open the room screen in another window instead.
-- **A typed join code for ministry time.** The design shows a code such
-  as GRACE 4821 beside the room QR. Students are already signed in to
-  their ministry, so the room screen says "scan this, or open the app and
-  tap Live" instead. A code would only matter for people who aren't in
-  the app yet.

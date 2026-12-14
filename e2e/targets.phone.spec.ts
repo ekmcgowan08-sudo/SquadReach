@@ -14,7 +14,7 @@ const LEADER = [
 ];
 const OTHERS: [string, 'member' | 'parent' | 'coach' | 'captain' | null][] = [
   ['/dashboard', 'member'], ['/dashboard/live', 'member'], ['/dashboard/here', 'member'], ['/dashboard/bible', 'member'], ['/dashboard', 'parent'], ['/dashboard', 'coach'],
-  ['/dashboard', 'captain'], ['/f/demo-reid-family', null], ['/b/SR-9K42', null], ['/login', null], ['/welcome', null]
+  ['/dashboard', 'captain'], ['/f/demo-reid-family', null], ['/b/SR-9K42', null], ['/login', null], ['/welcome', null], ['/v', null]
 ];
 
 async function small(page: Page) {

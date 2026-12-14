@@ -5,7 +5,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { readNick, saveNick, useLiveStudent } from '@/components/live/use-live';
 import { Btn, Icon, cx } from '@/components/ui';
-import { liveType, type LiveAnswer, type RoomActivity } from '@/lib/live';
+import { liveType, type LiveAnswer, type LiveRoom, type LiveValue, type RoomActivity } from '@/lib/live';
 import { useAppApi } from '@/lib/store/provider';
 
 /** `preview` is a leader looking at what a phone shows: no nickname step,
@@ -53,9 +53,13 @@ export function StudentLive({ night, scanned, preview }: { night: string; scanne
       <Waiting icon="ph-confetti" title="That’s ministry time" sub={myRank(room.board, shownName) ?? 'Thanks for jumping in.'} />
     );
   if (!act || room.view === 'join' || room.view === 'blank') return <Waiting icon="ph-eye" title={'You’re in, ' + shownName + '.'} sub="Watch the screen. Your phone wakes up when it starts." />;
-  const mine = s.mine(act.id);
+  return <LiveActivityView room={room} act={act} now={s.now} mine={s.mine(act.id)} side={s.side} failed={s.failed === act.id} onSend={(v) => s.send(nick, v)} />;
+}
+
+/** One activity as a phone answers it — a student's, or a visitor's on /v. */
+export function LiveActivityView({ room, act, now, mine, side, failed, onSend }: { room: LiveRoom; act: RoomActivity; now: number; mine: LiveAnswer | null; side: 0 | 1; failed: boolean; onSend: (v: LiveValue) => void }) {
   const isOpen = room.open === act.id;
-  const left = room.endsAt ? Math.max(0, Math.ceil((room.endsAt - s.now) / 1000)) : null;
+  const left = room.endsAt ? Math.max(0, Math.ceil((room.endsAt - now) / 1000)) : null;
 
   return (
     <div className="flex flex-col gap-4">
@@ -68,22 +72,22 @@ export function StudentLive({ night, scanned, preview }: { night: string; scanne
         {!isOpen ? <span className="rounded-full bg-neutral-800 px-2 py-[2px]">{room.revealed ? 'Answer' : mine ? 'Locked in' : 'Not open yet'}</span> : null}
       </div>
       <div className="text-[22px] font-medium leading-[1.25] text-neutral-100 text-pretty">{act.prompt}</div>
-      {act.type === 'trivia' || act.type === 'this' ? <ChoicePad key={act.id} act={act} mine={mine} open={isOpen} revealed={room.revealed} correct={room.results?.kind === 'choice' ? room.results.correct : null} onPick={(i) => s.send(nick, { choice: i })} /> : null}
-      {act.type === 'cloud' ? <WordPad key={act.id} mine={mine} open={isOpen} onSend={(w) => s.send(nick, { word: w })} /> : null}
-      {act.type === 'verse' ? <VersePad key={act.id} act={act} mine={mine} open={isOpen} onSend={(b) => s.send(nick, { blanks: b })} /> : null}
-      {act.type === 'tug' ? <TugPad key={act.id} act={act} side={s.side} mine={mine} open={isOpen} onTaps={(n) => s.send(nick, { taps: n })} /> : null}
-      {s.failed === act.id ? <div className="text-[12.5px] text-[oklch(0.8_0.09_24)]">That one didn’t land — time may be up.</div> : null}
+      {act.type === 'trivia' || act.type === 'this' ? <ChoicePad key={act.id} act={act} mine={mine} open={isOpen} revealed={room.revealed} correct={room.results?.kind === 'choice' ? room.results.correct : null} onPick={(i) => onSend({ choice: i })} /> : null}
+      {act.type === 'cloud' ? <WordPad key={act.id} mine={mine} open={isOpen} onSend={(w) => onSend({ word: w })} /> : null}
+      {act.type === 'verse' ? <VersePad key={act.id} act={act} mine={mine} open={isOpen} onSend={(b) => onSend({ blanks: b })} /> : null}
+      {act.type === 'tug' ? <TugPad key={act.id} act={act} side={side} mine={mine} open={isOpen} onTaps={(n) => onSend({ taps: n })} /> : null}
+      {failed ? <div className="text-[12.5px] text-[oklch(0.8_0.09_24)]">That one didn’t land — time may be up.</div> : null}
     </div>
   );
 }
 
-function myRank(board: { name: string; pts: number }[], name: string) {
+export function myRank(board: { name: string; pts: number }[], name: string) {
   const i = board.findIndex((b) => b.name === name);
   return i < 0 ? null : 'You finished ' + ordinal(i + 1) + ' of ' + board.length + ' with ' + board[i].pts.toLocaleString('en-US') + ' points.';
 }
 const ordinal = (n: number) => n + (['th', 'st', 'nd', 'rd'][(n % 100 > 10 && n % 100 < 14) || n % 10 > 3 ? 0 : n % 10] ?? 'th');
 
-function Waiting({ icon, title, sub, spin }: { icon: string; title: string; sub: string; spin?: boolean }) {
+export function Waiting({ icon, title, sub, spin }: { icon: string; title: string; sub: string; spin?: boolean }) {
   return (
     <div className="sr-card flex flex-col items-center gap-3 px-5 py-10 text-center">
       <Icon name={'ph ' + icon} className={cx('text-[38px] text-accent-300', spin && 'animate-spin')} />

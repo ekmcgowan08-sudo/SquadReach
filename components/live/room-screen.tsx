@@ -38,6 +38,15 @@ export function Scaled({ w = 1280, h = 720, fill, children, className }: { w?: n
 
 const clockLeft = (endsAt: number | null, now: number) => (endsAt ? Math.max(0, Math.ceil((endsAt - now) / 1000)) : null);
 
+/** Where a visitor without the app types tonight's code. */
+const visitorUrl = (joinUrl: string) => {
+  try {
+    return new URL(joinUrl).host + '/v';
+  } catch {
+    return '/v';
+  }
+};
+
 export function RoomScreen({ room, joinUrl, ministry, now }: { room: LiveRoom | null; joinUrl: string; ministry: string; now: number }) {
   if (!room || room.view === 'blank')
     return (
@@ -77,6 +86,7 @@ export function RoomScreen({ room, joinUrl, ministry, now }: { room: LiveRoom | 
               <div className="text-[15px] leading-[1.4] text-neutral-300">
                 Join on your phone
                 <div className="text-[13px] text-neutral-500">Open the app · Live</div>
+                {room.guestCode ? <div className="text-[13px] text-neutral-400">No app? {visitorUrl(joinUrl)} · <span className="font-semibold tracking-[.08em] text-neutral-100">{room.guestCode}</span></div> : null}
               </div>
             </div>
           ) : null}
@@ -97,6 +107,12 @@ export function RoomScreen({ room, joinUrl, ministry, now }: { room: LiveRoom | 
               <div className="text-center text-[15px] leading-[1.4] text-neutral-300">
                 Join on your phone
                 <div className="text-[13px] text-neutral-500">Open the app · Live</div>
+                {room.guestCode ? (
+                  <div className="mt-2 text-[13px] text-neutral-400">
+                    No app? {visitorUrl(joinUrl)}
+                    <div className="text-[20px] font-semibold tracking-[.1em] text-neutral-100">{room.guestCode}</div>
+                  </div>
+                ) : null}
               </div>
             </div>
           ) : null}
@@ -135,6 +151,11 @@ function JoinView({ room, joinUrl, ministry }: { room: LiveRoom; joinUrl: string
           <div className="text-[22px] leading-[1.45] text-neutral-400">
             Scan this, or open the app and tap <span className="text-neutral-100">Live</span>.{room.settings.checkin === 'on' ? ' Scanning checks you in for tonight.' : ''}
           </div>
+          {room.guestCode ? (
+            <div className="text-[22px] leading-[1.45] text-neutral-400">
+              No app? Go to <span className="text-neutral-100">{visitorUrl(joinUrl)}</span> and type <span className="font-semibold tracking-[.1em] text-neutral-100">{room.guestCode}</span>.
+            </div>
+          ) : null}
           {room.total ? <div className="text-[17px] text-neutral-500">{room.total} things tonight. Nobody’s last name goes on this screen.</div> : null}
         </div>
       </div>

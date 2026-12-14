@@ -3,7 +3,7 @@
    answers; useLiveConsole is the leader's side — it tallies, scores and
    writes the room snapshot everyone else reads; useLiveStudent answers. */
 import { useEffect, useRef, useState } from 'react';
-import { LIVE_DEFAULTS, emptyRoom, leaderboard, pendingWords, pickRoom, publicResults, roomActivity, sideFor, sidesFor, simulatedAnswers, summaryLine, tally, timerOf, type LiveActivity, type LiveAnswer, type LiveRoom, type LiveValue, type RoomView } from '@/lib/live';
+import { LIVE_DEFAULTS, emptyRoom, guestsOf, leaderboard, pendingWords, pickRoom, publicResults, roomActivity, sideFor, sidesFor, simulatedAnswers, summaryLine, tally, timerOf, type LiveActivity, type LiveAnswer, type LiveRoom, type LiveValue, type RoomView } from '@/lib/live';
 import { nowMs } from '@/lib/dates';
 import type { Plan } from '@/lib/plan';
 import { useApp, useAppApi } from '@/lib/store/provider';
@@ -25,6 +25,7 @@ export function useLive(night: string) {
     const off = backend.live.subscribe(night, (p) => {
       if (p.room) setRoom(p.room);
       if (p.cleared) setAnswers([]);
+      if (p.removed) setAnswers((xs) => xs.filter((x) => x.member !== p.removed));
       const a = p.answer;
       if (a) setAnswers((xs) => [...xs.filter((x) => !(x.act === a.act && x.member === a.member)), a]);
     });
@@ -122,7 +123,39 @@ export function useLiveConsole(night: string) {
   const restart = async () => {
     await live.backend.live.clear(night);
     live.setAnswers([]);
-    write(emptyRoom(night, acts.length, settings, nowMs()));
+    /* Running it again keeps tonight's visitor code on the screen. */
+    write({ ...emptyRoom(night, acts.length, settings, nowMs()), guestCode: room.guestCode ?? null });
+  };
+  /* Visitors without the app: a code for the night, shown on the room
+     screen, that a leader can stop; and any visitor can be taken off. */
+  const guests = guestsOf(live.answers);
+  const guestsOn = async () => {
+    try {
+      const code = await live.backend.live.guestOpen!(night);
+      write({ ...room, guestCode: code });
+      api().logActivity('Let visitors into ministry time with the code ' + code);
+    } catch (e) {
+      api().say(e instanceof Error ? e.message : 'Couldn’t make a code — check the connection.');
+    }
+  };
+  const guestsOff = async () => {
+    try {
+      await live.backend.live.guestClose!(night);
+      write({ ...room, guestCode: null });
+      api().say('Visitors’ code stopped. Their answers so far stay unless you take them off.');
+    } catch (e) {
+      api().say(e instanceof Error ? e.message : 'Couldn’t stop the code — check the connection.');
+    }
+  };
+  const removeGuest = async (member: string, name: string) => {
+    try {
+      await live.backend.live.guestRemove!(night, member);
+      live.setAnswers((xs) => xs.filter((x) => x.member !== member));
+      api().logActivity('Took visitor ' + name + ' off ministry time');
+      api().say(name + ' is off tonight’s screen.');
+    } catch (e) {
+      api().say(e instanceof Error ? e.message : 'Couldn’t take them off — check the connection.');
+    }
   };
   const end = () => write({ ...room, open: null, endsAt: null, ended: true, view: 'board' });
   const lines = acts.filter((a) => room.opened[a.id] !== undefined).map((a) => ({ id: a.id, type: a.type, prompt: a.prompt, line: summaryLine(a, tally(a, all, settings, sides, decided)) }));
@@ -130,7 +163,7 @@ export function useLiveConsole(night: string) {
     save((l) => void (l.results = { at: nowMs(), by: m.displayName, lines }));
     api().say('Attached to the night’s debrief.');
   };
-  return { d, m, now, settings, acts, room, cur, results, board, answered, pending, sides, lines, attached: rec?.results ?? null, all, go, open, close, reveal, view, decide, restart, end, attach, ready: live.ready };
+  return { d, m, now, settings, acts, room, cur, results, board, answered, pending, sides, lines, attached: rec?.results ?? null, all, go, open, close, reveal, view, decide, restart, end, attach, guests, guestsOn, guestsOff, removeGuest, canGuests: !!live.backend.live.guestOpen, ready: live.ready };
 }
 
 const NICK_KEY = 'squadrise_live_nick';

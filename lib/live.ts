@@ -160,7 +160,41 @@ export interface LiveRoom {
   started: boolean;
   ended: boolean;
   at: number;
+  /** Tonight's code for visitors without the app ("GRACE 4821"), while a
+   *  leader has one turned on. */
+  guestCode?: string | null;
 }
+
+/** A visitor's answers carry this in place of a membership id. */
+export const GUEST_PREFIX = 'guest:';
+export const isGuest = (member: string) => member.startsWith(GUEST_PREFIX);
+
+/** The night's visitors, by who answered first. */
+export function guestsOf(answers: LiveAnswer[]): { member: string; name: string; answers: number }[] {
+  const out = new Map<string, { member: string; name: string; answers: number; at: number }>();
+  for (const a of answers) {
+    if (!isGuest(a.member)) continue;
+    const g = out.get(a.member);
+    if (g) {
+      g.answers++;
+      g.name = a.name;
+    } else out.set(a.member, { member: a.member, name: a.name, answers: 1, at: a.at });
+  }
+  return [...out.values()].sort((x, y) => x.at - y.at).map(({ member, name, answers }) => ({ member, name, answers }));
+}
+
+/** A first name as the screen may show it, the same rule the database
+ *  keeps: letters, spaces, apostrophes and hyphens, up to 12. */
+export const guestName = (raw: string) =>
+  raw
+    .replace(/[\p{Cc}<>/\\:@.#&=?_+*$%^~`|{}[\]()0-9"!;,]/gu, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 12)
+    .trim();
+
+/** A typed code as it's kept: letters and digits, upper case. */
+export const guestCodeNorm = (raw: string) => raw.replace(/[^A-Za-z0-9]/g, '').toUpperCase();
 
 export function roomActivity(a: LiveActivity, s: LiveSettings, sides: [string, string], revealed: boolean): RoomActivity {
   return {

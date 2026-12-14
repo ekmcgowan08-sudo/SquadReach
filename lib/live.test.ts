@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { LIVE_DEFAULTS, LIVE_TEMPLATES, leaderboard, pendingWords, pointsFor, publicResults, roomActivity, sideFor, sidesFor, simulatedAnswers, summaryLine, tally, verseParts, type LiveActivity, type LiveAnswer } from '@/lib/live';
+import { GUEST_PREFIX, LIVE_DEFAULTS, LIVE_TEMPLATES, guestCodeNorm, guestName, guestsOf, isGuest, leaderboard, pendingWords, pointsFor, publicResults, roomActivity, sideFor, sidesFor, simulatedAnswers, summaryLine, tally, verseParts, type LiveActivity, type LiveAnswer } from '@/lib/live';
 
 const act = (id: string, k: keyof typeof LIVE_TEMPLATES): LiveActivity => ({ id, ...LIVE_TEMPLATES[k]() });
 const ans = (act: string, member: string, at: number, value: LiveAnswer['value'], side?: 0 | 1): LiveAnswer => ({ act, member, name: member.toUpperCase(), nick: member + '!', at, value, side });
@@ -103,5 +103,27 @@ describe('live ministry time', () => {
     expect(later.length).toBe(24);
     expect(later.every((a) => !a.name.includes('Last'))).toBe(true);
     expect(simulatedAnswers(t, 0, 5000, 60_000, names, S).length).toBeLessThan(24);
+  });
+});
+
+describe('visitors without the app', () => {
+  it('keeps a typed code to letters and digits, upper case', () => {
+    expect(guestCodeNorm(' grace-4821 ')).toBe('GRACE4821');
+    expect(guestCodeNorm('Grace 4821')).toBe('GRACE4821');
+  });
+  it('keeps a visitor’s name to letters, spaces, apostrophes and hyphens, up to 12 — as the database does', () => {
+    expect(guestName('  Sam <b> 99 @sam.gg ')).toBe('Sam b samgg');
+    expect(guestName('José-Luis O’Neil')).toBe('José-Luis O’');
+    expect(guestName('<<123>>')).toBe('');
+  });
+  it('lists the night’s visitors once each, first to answer first', () => {
+    const a = (member: string, name: string, at: number) => ({ act: 'a' + at, member, name, nick: name, at, value: { choice: 0 } });
+    const answers = [a('m1', 'Ellison', 1), a(GUEST_PREFIX + 'x', 'Sam', 2), a(GUEST_PREFIX + 'y', 'Ana', 3), a(GUEST_PREFIX + 'x', 'Sammy', 4)];
+    expect(isGuest(GUEST_PREFIX + 'x')).toBe(true);
+    expect(isGuest('m1')).toBe(false);
+    expect(guestsOf(answers)).toEqual([
+      { member: GUEST_PREFIX + 'x', name: 'Sammy', answers: 2 },
+      { member: GUEST_PREFIX + 'y', name: 'Ana', answers: 1 }
+    ]);
   });
 });

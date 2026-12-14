@@ -69,6 +69,41 @@ test('a phone sends a verse fill-in and a word by tapping Send', async ({ page }
   await expect(page.getByText('You sent “hope”', { exact: false })).toBeVisible();
 });
 
+test('a visitor without the app plays along with the night’s code, and a leader can take them off', async ({ page, context }) => {
+  page.on('dialog', (dl) => void dl.accept());
+  await page.goto('/planner/live?tab=run');
+  await ready(page);
+  const visitors = page.getByRole('group', { name: 'Visitors without the app' });
+  await visitors.getByRole('button', { name: 'Give visitors a code' }).click();
+  const shown = visitors.getByText(/^GRACE \d{4}$/);
+  await expect(shown).toBeVisible();
+  const code = (await shown.textContent())!;
+
+  /* The room screen says where to type it. */
+  const [room] = await Promise.all([context.waitForEvent('page'), page.getByRole('button', { name: 'Open the room screen' }).click()]);
+  await expect(room.getByText('No app? Go to', { exact: false })).toContainText(code);
+
+  /* A visitor's phone: no account, the code typed with a space or without. */
+  const guest = await context.newPage();
+  await guest.goto('/v');
+  await guest.getByLabel('The code on the screen').fill('grace' + code.slice(-4));
+  await guest.getByRole('button', { name: 'Join' }).click();
+  await guest.getByLabel('Your first name').fill('Wren 2 <3');
+  await guest.getByRole('button', { name: 'I’m in' }).click();
+  await expect(guest.getByText('You’re in, Wren.')).toBeVisible();
+
+  await page.getByRole('button', { name: /^Open · / }).click();
+  await expect(guest.getByText('Who wrote the letter to the Ephesians?')).toBeVisible();
+  await guest.getByRole('button', { name: /Paul/ }).click();
+  await expect(guest.getByText('Your answer')).toBeVisible();
+  await expect(visitors.getByRole('listitem').filter({ hasText: 'Wren' })).toContainText('1 answer');
+
+  await visitors.getByRole('button', { name: 'Take Wren off' }).click();
+  await expect(visitors.getByText('No visitors have answered yet.')).toBeVisible();
+  await visitors.getByRole('button', { name: 'Stop letting visitors in' }).click();
+  await expect(visitors.getByRole('button', { name: 'Give visitors a code' })).toBeVisible();
+});
+
 test('a cast link in the demo says where the room screen is instead', async ({ page }) => {
   await page.goto('/c/' + 'a'.repeat(64));
   await expect(page.getByText('Casting needs the live app')).toBeVisible();
