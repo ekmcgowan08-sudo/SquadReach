@@ -144,7 +144,7 @@ function WordPad({ mine, open, onSend }: { mine: LiveAnswer | null; open: boolea
           }}
         >
           <input className="input flex-1 text-[17px]" maxLength={24} placeholder={sent ? 'Change your word' : 'One word'} value={w} onChange={(e) => setW(e.target.value)} aria-label="Your word" />
-          <Btn className="px-5" disabled={!w.trim()}>
+          <Btn type="submit" className="px-5" disabled={!w.trim()}>
             Send
           </Btn>
         </form>
@@ -190,7 +190,7 @@ function VersePad({ act, mine, open, onSend }: { act: RoomActivity; mine: LiveAn
         })}
       </div>
       {open ? (
-        <Btn className="min-h-[50px] justify-center" disabled={vals.every((v) => !v.trim())}>
+        <Btn type="submit" className="min-h-[50px] justify-center" disabled={vals.every((v) => !v.trim())}>
           {sent ? 'Update' : 'Send'}
         </Btn>
       ) : null}

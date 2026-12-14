@@ -52,6 +52,23 @@ test('live ministry time: open, answer, reveal — and the room screen follows',
   await expect(page.getByText('Correct')).toBeVisible();
 });
 
+test('a phone sends a verse fill-in and a word by tapping Send', async ({ page }) => {
+  await page.goto('/planner/live?tab=run');
+  await ready(page);
+  await page.getByRole('button', { name: '4. Verse fill-in' }).click();
+  await page.getByRole('button', { name: /^Open · / }).click();
+  await page.getByLabel('Blank 1').fill('grace');
+  await page.getByLabel('Blank 2').fill('faith');
+  await page.getByRole('button', { name: 'Send', exact: true }).click();
+  await expect(page.getByText('Sent. You can change it until time’s up.')).toBeVisible();
+
+  await page.getByRole('button', { name: '3. Word cloud' }).click();
+  await page.getByRole('button', { name: /^Open · / }).click();
+  await page.getByLabel('Your word').fill('hope');
+  await page.getByRole('button', { name: 'Send', exact: true }).click();
+  await expect(page.getByText('You sent “hope”', { exact: false })).toBeVisible();
+});
+
 test('a cast link in the demo says where the room screen is instead', async ({ page }) => {
   await page.goto('/c/' + 'a'.repeat(64));
   await expect(page.getByText('Casting needs the live app')).toBeVisible();
